@@ -91,6 +91,18 @@ export function CandyHeartChips({
   const enabled = useEnabled(schedule)
   const [hearts, setHearts] = useState<Heart[]>([])
   const els = useRef(new Map<number, HTMLButtonElement>()).current
+  const tray = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const focusIndex = useRef<number | null>(null)
+  useEffect(() => {
+    const index = focusIndex.current
+    focusIndex.current = null
+    if (index === null || document.activeElement !== document.body) return
+    // A queued heart can fill the gap, so wait for its button to mount.
+    const next = hearts[index] ?? hearts.at(-1)
+    const target = next ? els.get(next.id) : input.current ?? tray.current
+    target?.focus({ preventScroll: true })
+  }, [hearts, els])
   const s = useRef({
     next: 0,
     bodies: new Map<number, Body>(),
@@ -158,6 +170,7 @@ export function CandyHeartChips({
     s.bodies.delete(id)
     // the rest of the heap settles into the gap
     for (const o of s.bodies.values()) o.still = 0
+    if (els.get(id) === document.activeElement) focusIndex.current = hearts.indexOf(heart)
     change(hearts.filter((o) => o.id !== id))
     wake()
   }
@@ -347,7 +360,7 @@ export function CandyHeartChips({
   }
 
   return (
-    <div className={className} style={style}>
+    <div ref={tray} role="group" aria-label="Candy hearts" tabIndex={-1} className={className} style={style}>
       <AnticHost canvasRef={ref} style={enabled ? { height, overflow: 'hidden' } : { display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {hearts.map((o) => {
           const rows = lines(o.text)
@@ -388,6 +401,7 @@ export function CandyHeartChips({
       </AnticHost>
       {stamp && (
         <input
+          ref={input}
           onKeyDown={add}
           placeholder={placeholder}
           aria-label={placeholder}
